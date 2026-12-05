@@ -49,6 +49,10 @@ Bring `src/lib/` into your project and import from its `index.ts`. Create the en
 
 Set CSS custom properties on a parent element to theme the panel: `--smp-surface`, `--smp-text`, `--smp-muted`, `--smp-border`, `--smp-subtle`, `--smp-accent`, `--smp-on-accent` and `--smp-cover-size`.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the Issue → Branch → PR → CI workflow.
+
 ## License
 
 [MIT](LICENSE), copyright 2026 Darcy-1024.
