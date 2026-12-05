@@ -1,6 +1,12 @@
 # Svelte Music Panel
 
+[![CI](https://github.com/Darcy-1024/svelte-music-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/Darcy-1024/svelte-music-panel/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-FF6B35)](https://darcy-1024.github.io/svelte-music-panel/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A Svelte 5 music player UI and a framework-independent TypeScript audio engine, extracted from [Darcy-1024/dcelysion-home](https://github.com/Darcy-1024/dcelysion-home).
+
+👉 **[Try the Live Demo](https://darcy-1024.github.io/svelte-music-panel/)**
 
 - Play, pause, seek, adjust volume and select tracks from the playlist.
 - Cycle through list repeat, track repeat and shuffle. Volume and mode persist locally.
