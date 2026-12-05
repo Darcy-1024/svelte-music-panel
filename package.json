@@ -1,0 +1,27 @@
+{
+  "name": "svelte-music-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Svelte 5 music panel and a standalone TypeScript audio engine.",
+  "license": "MIT",
+  "author": "Darcy-1024",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "svelte": "^5.59.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "svelte-check": "^4.4.5",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6"
+  }
+}
