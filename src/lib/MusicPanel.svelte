@@ -29,6 +29,7 @@
   const modeLabel = $derived(music?.mode === 'one' ? '单曲循环' : music?.mode === 'random' ? '随机播放' : '列表循环');
   const duration = $derived(music?.duration ?? 0);
   const displayedTime = $derived(seeking ? seekPreview : (music?.currentTime ?? 0));
+  const progressPercent = $derived(duration > 0 ? Math.max(0, Math.min(100, displayedTime / duration * 100)) : 0);
   const volumePercent = $derived(Math.max(0, Math.min(100, (music?.volume ?? 0.7) * 100)));
 
   $effect(() => {
@@ -91,6 +92,7 @@
     max={duration || 1}
     step="0.1"
     value={displayedTime}
+    style:--range-progress={`${progressPercent}%`}
     disabled={!duration}
     oninput={handleSeekInput}
     onchange={handleSeekCommit}
@@ -154,6 +156,7 @@
     max="1"
     step="0.01"
     value={music?.volume ?? 0.7}
+    style:--range-progress={`${volumePercent}%`}
     oninput={(event) => player?.setVolume(Number(event.currentTarget.value))}
   />
   <span>{Math.round(volumePercent)}%</span>
@@ -224,6 +227,29 @@
   .time-labels, .volume-control, .track-number { font-variant-numeric: tabular-nums; }
   .volume-control > span { min-width: 4ch; text-align: right; }
   input { display: block; width: 100%; min-width: 0; margin: 0; accent-color: var(--smp-accent, #176445); }
+  input[type='range'] {
+    appearance: none;
+    height: 1.5rem;
+    background: transparent;
+    cursor: pointer;
+    --range-track: linear-gradient(to right, var(--smp-accent, #176445) var(--range-progress, 0%), var(--smp-border, #d6dcd9) var(--range-progress, 0%));
+  }
+  input[type='range']::-webkit-slider-runnable-track { height: 0.375rem; border-radius: 1rem; background: var(--range-track); }
+  input[type='range']::-moz-range-track { height: 0.375rem; border-radius: 1rem; background: var(--range-track); }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-top: -0.25rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--smp-accent, #176445);
+  }
+  input[type='range']::-moz-range-thumb { width: 0.875rem; height: 0.875rem; border: 0; border-radius: 50%; background: var(--smp-accent, #176445); }
+  input[type='range']:disabled { opacity: 0.5; cursor: default; }
+  @media (forced-colors: active) {
+    input[type='range'] { appearance: auto; }
+  }
 
   .playback-controls { justify-content: center; gap: clamp(0.125rem, 3%, 0.75rem); }
   button { font: inherit; color: inherit; cursor: pointer; }
