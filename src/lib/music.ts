@@ -34,6 +34,7 @@ export interface MusicPlayer {
   preloadFirstTrack(): void;
   suspendBackground(): void;
   resumeBackground(): void;
+  dispose(): void;
 }
 
 export interface AudioLike {
@@ -113,6 +114,7 @@ export function createMusicPlayer(
     ...saved,
   };
   const subscribers = new Set<(state: MusicState) => void>();
+  let disposed = false;
   let generation = 0;
   let requested = false;
   let loadedIndex = -1;
@@ -171,11 +173,13 @@ export function createMusicPlayer(
     return { ...state, track: state.track ? { ...state.track } : null };
   }
   function update(patch: Partial<MusicState>) {
+    if (disposed) return;
     state = { ...state, ...patch };
     syncMediaSession();
     for (const fn of subscribers) fn(snapshot());
   }
   function save() {
+    if (disposed) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: state.volume, mode: state.mode }));
     } catch { /* Playback also works when browser storage is unavailable. */ }
@@ -246,7 +250,7 @@ export function createMusicPlayer(
   }
 
   async function start(index: number, reload = false, ended = false): Promise<void> {
-    if (!Number.isInteger(index) || index < 0 || index >= playlist.length) return;
+    if (disposed || !Number.isInteger(index) || index < 0 || index >= playlist.length) return;
     const version = ++generation;
     userRequested = true;
     requested = false;
@@ -271,6 +275,7 @@ export function createMusicPlayer(
       track: playlist[index], index, playing: false, loading: true, error: null,
       ...(newCycle ? { currentTime: 0, duration: prepared && Number.isFinite(audio.duration) ? Math.max(0, audio.duration) : 0 } : {}),
     });
+    if (disposed) return;
     requested = true;
     audio.volume = state.volume;
     bindCurrent();
@@ -311,6 +316,7 @@ export function createMusicPlayer(
 
   function bindCurrent() {
     unbindCurrent();
+    if (disposed) return;
     const target = audio;
     const version = generation;
     const listeners: [string, EventListener][] = [];
@@ -360,8 +366,7 @@ export function createMusicPlayer(
   }
   bindCurrent();
   bindEnvironment();
-  if (session) {
-    const actions: [string, (details?: { seekTime?: number }) => void][] = [
+  const actions: [string, (details?: { seekTime?: number }) => void][] = [
       ['play', () => { if (!state.playing && !state.loading) void start(state.index, !!state.error); }],
       ['pause', () => {
         if (state.playing || state.loading) {
@@ -377,15 +382,18 @@ export function createMusicPlayer(
           try { audio.currentTime = time; update({ currentTime: time }); } catch { /* Not seekable yet. */ }
         }
       }],
-    ];
+  ];
+  if (session) {
     for (const [action, handler] of actions) {
-      try { session.setActionHandler(action, handler); } catch { /* Optional platform action. */ }
+      try {
+        session.setActionHandler(action, details => { if (!disposed) handler(details); });
+      } catch { /* Optional platform action. */ }
     }
   }
 
-  return {
+  const player: MusicPlayer = {
     subscribe(fn) {
-      subscribers.add(fn);
+      if (!disposed) subscribers.add(fn);
       fn(snapshot());
       return () => { subscribers.delete(fn); };
     },
@@ -398,9 +406,20 @@ export function createMusicPlayer(
       try { audio.src = playlist[0].url; audio.load(); }
       catch { backgroundFailed = true; }
     },
-    suspendBackground() { backgroundEnabled = false; unbindEnvironment(); discardCandidate(); },
-    resumeBackground() { backgroundEnabled = true; bindEnvironment(); prepareNext(); },
+    suspendBackground() {
+      if (disposed) return;
+      backgroundEnabled = false;
+      unbindEnvironment();
+      discardCandidate();
+    },
+    resumeBackground() {
+      if (disposed) return;
+      backgroundEnabled = true;
+      bindEnvironment();
+      prepareNext();
+    },
     async toggle() {
+      if (disposed) return;
       if (state.playing || state.loading) {
         ++generation;
         requested = false;
@@ -412,18 +431,23 @@ export function createMusicPlayer(
       }
     },
     next: () => start(candidate?.index ?? adjacent(1)),
-    previous() { const index = adjacent(-1); discardCandidate(); return start(index); },
+    async previous() {
+      if (disposed) return;
+      const index = adjacent(-1);
+      discardCandidate();
+      await start(index);
+    },
     select(index) {
       if (!Number.isInteger(index) || index < 0 || index >= playlist.length) return Promise.resolve();
       return start(index);
     },
     seek(seconds) {
-      if (!Number.isFinite(seconds) || loadedIndex < 0 || state.duration <= 0) return;
+      if (disposed || !Number.isFinite(seconds) || loadedIndex < 0 || state.duration <= 0) return;
       const time = Math.max(0, Math.min(state.duration, seconds));
       try { audio.currentTime = time; update({ currentTime: time }); } catch { /* Not seekable yet. */ }
     },
     setVolume(volume) {
-      if (!Number.isFinite(volume)) return;
+      if (disposed || !Number.isFinite(volume)) return;
       const value = Math.max(0, Math.min(1, volume));
       audio.volume = value;
       if (candidate) candidate.audio.volume = value;
@@ -431,12 +455,36 @@ export function createMusicPlayer(
       save();
     },
     cycleMode() {
+      if (disposed) return;
       discardCandidate();
       update({ mode: MODES[(MODES.indexOf(state.mode) + 1) % MODES.length] });
       save();
     },
     retry: () => start(state.index, true),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      ++generation;
+      requested = false;
+      backgroundEnabled = false;
+      unbindCurrent();
+      unbindEnvironment();
+      unbindCurrent = unbindEnvironment = () => {};
+      subscribers.clear();
+      discardCandidate();
+      release(audio);
+      currentCover = undefined;
+      state = { ...state, playing: false, loading: false };
+      if (session) {
+        for (const [action] of actions) {
+          try { session.setActionHandler(action, null); } catch { /* Optional platform action. */ }
+        }
+        try { session.playbackState = 'none'; } catch { /* Unsupported playbackState. */ }
+      }
+      if (singleton === player) singleton = undefined;
+    },
   };
+  return player;
 }
 
 let singleton: MusicPlayer | undefined;

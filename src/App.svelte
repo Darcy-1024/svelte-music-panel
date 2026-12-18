@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createMusicPlayer, MusicPanel, type MusicState, type Track } from './lib';
+  import { onDestroy } from 'svelte';
+  import { createMusicPlayer, MobileMusicBar, MusicPanel, type MusicState, type Track } from './lib';
 
   function demoAudio(notes: number[], noteLength: number): string {
     const rate = 12000;
@@ -44,13 +45,22 @@
 
   const player = createMusicPlayer(tracks);
   let music = $state<MusicState | null>(null);
+  let showMobileBar = $state(true);
   $effect(() => player.subscribe((state) => { music = state; }));
+  onDestroy(() => {
+    player.dispose();
+    for (const track of tracks) URL.revokeObjectURL(track.url);
+  });
 </script>
 
 <main>
   <h1>Svelte Music Panel</h1>
   <MusicPanel {tracks} {player} {music} showPlaylist />
+  <label class="preview-toggle"><input type="checkbox" bind:checked={showMobileBar} /> Show mobile mini-bar</label>
 </main>
+{#if showMobileBar}
+  <MobileMusicBar {tracks} {player} visible />
+{/if}
 
 <style>
   :global(body) {
@@ -59,6 +69,8 @@
     color: #17241f;
     font: 1rem/1.45 system-ui, sans-serif;
   }
-  main { max-width: 30rem; margin: 2.5rem auto; padding-inline: 1rem; }
+  main { max-width: 30rem; margin: 2.5rem auto; padding: 0 1rem 5rem; }
   h1 { margin: 0 0 1rem; font-size: 1.5rem; }
+  .preview-toggle { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.875rem; }
+  .preview-toggle input { accent-color: #176445; }
 </style>
